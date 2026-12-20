@@ -14,6 +14,7 @@ ECUBE is a secure, audited export platform for copying approved datasets onto US
 - **System Layer API:** Python 3.11+, FastAPI
 - **Data Layer:** PostgreSQL 14+ with SQLAlchemy + Alembic
 - **Background Processing:** FastAPI `BackgroundTasks` with a bounded `ThreadPoolExecutor` for copy, verification, and manifest tasks
+- **Copy Engine:** the shared [ecube-copy-engine](https://github.com/t3knoid/ecube-copy-engine) library for chunked file copy with inline SHA-256 hashing, installed from GitHub at a pinned tag (installs need `git` and access to `github.com`; see [Copy Engine Implementation](docs/design/20-copy-engine-implementation.md))
 - **UI Layer:** Vue 3 SPA served by FastAPI (HTTPS-only)
 - **Runtime Platform:** Linux-based copy machine with USB hub integration and NFS/SMB mount support
 

@@ -4,7 +4,7 @@
 |---|---|
 | Title | ECUBE Installation Guide |
 | Purpose | Guides administrators through deploying ECUBE using the automated installer or Docker, including prerequisites and environment validation. |
-| Updated on | 04/16/26 |
+| Updated on | 12/20/26 |
 | Audience | Systems administrators, IT staff. |
 
 ## Table of Contents
@@ -119,7 +119,7 @@ sudo apt-get update
 sudo apt-get install -y \
   python3.11 python3.11-venv \
   postgresql postgresql-contrib \
-  curl openssl \
+  curl openssl git \
   exfatprogs nfs-common cifs-utils smbclient usbutils util-linux \
   passwd libpam-pwquality \
   "linux-modules-extra-$(uname -r)"
@@ -132,6 +132,16 @@ For NFS share browsing, ensure the host `showmount` command is available. On Deb
 - `curl`
 - `openssl`
 - `systemctl`
+- `git`: needed by pip to fetch the `ecube-copy-engine` library (see below). The installer does not install it.
+
+**Network access during install:**
+
+The release package contains ECUBE source only. When the installer builds the Python virtual environment, pip downloads ECUBE's Python dependencies, so the host needs outbound HTTPS access for the duration of the install to:
+
+- `pypi.org` and `files.pythonhosted.org`, for ECUBE's PyPI dependencies.
+- `github.com`, for the [ecube-copy-engine](https://github.com/t3knoid/ecube-copy-engine) library. This library provides ECUBE's file copy and SHA-256 hashing engine and is shared with Enclave. It is published on GitHub only, so pip clones it with `git` at the version tag pinned by the ECUBE release.
+
+After installation, ECUBE does not contact these hosts at runtime. Hosts without this access, including fully air-gapped hosts, cannot complete the Python dependency step. For the design rationale, see [Build and Deployment § 13.5.1](../design/13-build-and-deployment.md#1351-shared-copy-engine-dependency).
 
 ---
 
@@ -158,7 +168,7 @@ The installer will:
 7. Install `/etc/pam.d/ecube` PAM configuration for local and domain user authentication (detects SSSD at install time and installs an SSSD-enabled or local-only variant accordingly).
 8. Ensure the host `/etc/pam.d/common-password` stack includes `pam_pwquality.so local_users_only` and `pam_pwhistory.so remember=12 use_authtok enforce_for_root`, replacing any `pam_cracklib.so` entry, so `chpasswd` enforces ECUBE password policy for locally managed accounts.
 9. Seed missing defaults in `/etc/security/pwquality.conf` while preserving any existing administrator-managed values; `enforce_for_root = 1` is always enforced.
-10. Set up a Python virtual environment in `<install-dir>/venv`.
+10. Set up a Python virtual environment in `<install-dir>/venv` and install ECUBE and its Python dependencies into it, including the `ecube-copy-engine` library cloned from GitHub at the release's pinned tag.
 11. Generate a self-signed TLS certificate (skipped with `--no-tls`).
 12. Write `<install-dir>/.env` with a random `SECRET_KEY`, empty `SETUP_DEFAULT_ADMIN_USERNAME` (populated later by the superuser creation step), and runtime defaults. `DATABASE_URL` is left empty and configured later via the setup wizard.
 13. Write and start the `ecube.service` systemd unit.
@@ -387,8 +397,9 @@ The wizard will:
    The installer automatically stops `ecube.service` before running pre-flight checks, so re-running on an active host does not produce a "port already in use" error. The service is restarted at the end of the run.
 
 3. Application files (`app/`, `alembic/`, etc.) are **overwritten where present** — the installer copies a fixed list of items from the new release onto the existing installation. Files or directories that existed in the previous release but are no longer shipped are **not removed**; stale content may remain under `INSTALL_DIR` until manually cleaned up or a full uninstall/reinstall is performed. `.env` is **never overwritten** — existing operator secrets are preserved.
-4. The service is always restarted after an upgrade.
-5. Complete setup after upgrade using the setup wizard (`/setup`) so migrations are applied.
+4. Python dependencies are reinstalled from the new release's `pyproject.toml`. If the release pins a different `ecube-copy-engine` tag, pip fetches it from GitHub, so the [network and `git` requirements](#software-requirements) apply to upgrades as well as first installs.
+5. The service is always restarted after an upgrade.
+6. Complete setup after upgrade using the setup wizard (`/setup`) so migrations are applied.
 
 ---
 

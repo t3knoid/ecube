@@ -4,7 +4,7 @@
 |---|---|
 | Title | ECUBE Manual Installation |
 | Purpose | Documents the manual deployment steps for ECUBE on a Linux host without using the automated installer. |
-| Updated on | 04/16/26 |
+| Updated on | 12/20/26 |
 | Audience | Systems administrators, platform engineers. |
 
 ## Table of Contents
@@ -78,6 +78,9 @@ Minimum required on backend host:
 - `systemctl`
 - `python3.11`
 - `python3.11-venv`
+- `git`: needed by pip to fetch the `ecube-copy-engine` library during [4.7 Build backend runtime](#47-build-backend-runtime)
+
+The backend host also needs outbound HTTPS access to `pypi.org`, `files.pythonhosted.org` and `github.com` while you build the backend runtime and during upgrades. ECUBE does not contact these hosts at runtime.
 
 Recommended:
 
@@ -307,6 +310,12 @@ SQL
 sudo -u ecube python3.11 -m venv /opt/ecube/venv
 sudo -u ecube /opt/ecube/venv/bin/pip install --upgrade pip setuptools wheel
 sudo -u ecube /opt/ecube/venv/bin/pip install /opt/ecube
+```
+
+The final command installs ECUBE and all Python dependencies declared in `/opt/ecube/pyproject.toml`. That includes the [ecube-copy-engine](https://github.com/t3knoid/ecube-copy-engine) library, which provides ECUBE's file copy and SHA-256 hashing engine and is shared with Enclave. The library is not on PyPI and is not bundled in the release package; pip clones it from GitHub at the tag pinned by the release. If this step fails with `Cannot find command 'git'`, install `git` (`sudo apt-get install -y git`) and re-run it. To confirm the installed version:
+
+```bash
+sudo -u ecube /opt/ecube/venv/bin/pip show ecube-copy-engine
 ```
 
 ### 4.8 Write backend `.env`
@@ -604,6 +613,8 @@ sudo chown -R ecube:ecube /opt/ecube
 sudo -u ecube /opt/ecube/venv/bin/pip install /opt/ecube
 sudo systemctl restart ecube
 ```
+
+The `pip install` step also installs the `ecube-copy-engine` tag pinned by the new release, so `git` and access to `github.com` are required for upgrades as well.
 
 Then complete setup so migrations are applied:
 

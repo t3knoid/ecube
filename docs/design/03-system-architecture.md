@@ -4,7 +4,7 @@
 |---|---|
 | Title | System Architecture |
 | Purpose | Describes the ECUBE component model, trust boundaries, runtime software stack, and interaction patterns between the UI, system layer, and database. |
-| Updated on | 04/08/26 |
+| Updated on | 12/20/26 |
 | Audience | Engineers, systems architects, implementers, maintainers, and technical reviewers. |
 
 ## Component View
@@ -22,6 +22,7 @@ The table below lists the software components required at runtime, where they ex
 | Linux (Debian/Ubuntu) | Application host (system layer) | Base operating system for ECUBE service execution, USB hardware access, mount operations, and service management. |
 | Python 3.11+ | System layer process | Runtime for the ECUBE application code, API endpoints, domain services, and infrastructure adapters. |
 | FastAPI + Uvicorn | System layer API service (`ecube.service`) | Serves HTTPS/HTTP API endpoints and the SPA frontend, enforces authz and project isolation, and coordinates copy/export workflows. |
+| `ecube-copy-engine` | System layer copy workers (`app/services/copy_engine.py`) | Shared library, also used by Enclave, that provides the per-file chunked copy, inline SHA-256 hashing, separate-hashing thread and checksum-only primitives. ECUBE wraps it to apply its own settings and source-path policy. It is installed from GitHub at install time. See [20-copy-engine-implementation.md](20-copy-engine-implementation.md#202-shared-copy-engine-library). |
 | SQLAlchemy ORM | System layer data access layer | Maps application models to database tables and executes transactional reads/writes through repositories/services. |
 | Alembic | System layer setup/provisioning paths | Applies schema migrations (`upgrade head`) during provisioning/setup to create and evolve DB schema. |
 | PostgreSQL 14+ | Private database host/segment | Source-of-truth datastore for drives, jobs, mounts, user roles, and audit logs. |

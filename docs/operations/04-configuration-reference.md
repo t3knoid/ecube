@@ -4,7 +4,7 @@
 |---|---|
 | Title | ECUBE Configuration Reference |
 | Purpose | Documents all ECUBE application and deployment configuration settings, environment variables, and their defaults. |
-| Updated on | 05/12/26 |
+| Updated on | 12/20/26 |
 | Audience | Systems administrators, operators, IT staff. |
 
 ## Table of Contents
@@ -278,6 +278,8 @@ Operational notes:
 | `STARTUP_ANALYSIS_LARGE_FILE_MIN_BYTES` | `8388608` | Fresh-install default for the minimum file size counted in the startup-analysis large-file bucket for workload-profile recommendation. The Configuration page shows the current saved value, which can differ from this default. Files between the current small and large thresholds count as medium. |
 | `COPY_DEFAULT_MAX_RETRIES`         | `3`       | Default maximum per-file retries when not set on a job.            |
 | `COPY_DEFAULT_RETRY_DELAY_SECONDS` | `1.0`     | Default delay before a failed file becomes eligible for another attempt when not set on a job. The scheduler requeues the file and keeps worker capacity available for healthy pending files during the delay window. |
+
+The per-file copy and hashing loop is provided by the shared [ecube-copy-engine](https://github.com/t3knoid/ecube-copy-engine) library, which reads no environment variables itself. ECUBE passes `COPY_CHUNK_SIZE_BYTES`, `COPY_FILE_FSYNC_ENABLED` and `COPY_HASHING_SEPARATE_THREAD_ENABLED`, or the per-job tuning values that override them, to the library on every file copy. The remaining settings in this table are applied by ECUBE's own scheduler. See [20-copy-engine-implementation.md](../design/20-copy-engine-implementation.md#202-shared-copy-engine-library).
 
 `admin` and `manager` users can adjust copy-engine settings from the `Configuration` API surface. The `Configuration` page exposes direct controls for chunk size, progress flush threshold, default worker count, and per-file disk sync together with workload profile shortcuts for `Small-file heavy`, `Mixed workload`, `Large-file heavy`, and `Greedy throughput`.
 

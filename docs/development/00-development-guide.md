@@ -4,7 +4,7 @@
 |---|---|
 | Title | ECUBE Development Guide |
 | Purpose | Provides an overview and index for developer setup, debugging, CI workflows, and contribution procedures. |
-| Updated on | 04/08/26 |
+| Updated on | 12/20/26 |
 | Audience | Developers, contributors. |
 
 ## Table of Contents
@@ -161,7 +161,7 @@ The table below summarizes the core tools used during ECUBE development and what
 | pip (via Python) | Yes | Bundled with Python (`ensurepip`) or OS Python packages | Installing backend dependencies and developer packages (`pip install -e ".[dev]"`). |
 | PostgreSQL 14+ | Yes | OS package manager (for example, apt/Homebrew) or Docker image | Local development database for API runtime and integration testing. |
 | Alembic | Yes | Python package installation via `pip install -e ".[dev]"` | Applying and generating database schema migrations. |
-| Git | Yes | OS package manager (for example, apt/Homebrew) | Source control, branch workflow, and contribution flow. |
+| Git | Yes | OS package manager (for example, apt/Homebrew) | Source control, branch workflow, and contribution flow. Also required by pip to fetch the git-pinned `ecube-copy-engine` dependency during `pip install -e ".[dev]"`. |
 | Node.js 20 LTS+ | Yes (frontend work) | NodeSource/OS package manager or Homebrew | JavaScript runtime for frontend build/test toolchain (Vite, Vitest, Playwright). |
 | npm 10+ | Yes (frontend work) | Bundled with Node.js installation | Installing frontend dependencies and running frontend scripts (`npm ci`, `npm run dev`, `npm run build`). |
 | Docker + Docker Compose | Optional (recommended) | Docker Engine packages + Compose plugin | Running PostgreSQL locally with project compose files instead of system-installed Postgres. |
@@ -192,6 +192,7 @@ pip install -e ".[dev]"
 What `pip install -e ".[dev]"` installs:
 
 - Python packages from this project and its Python dependency graph (for example: FastAPI stack, SQLAlchemy, Alembic, pytest, Uvicorn).
+- The shared [ecube-copy-engine](https://github.com/t3knoid/ecube-copy-engine) library, which provides ECUBE's per-file copy and hashing primitives. It is not on PyPI, so pip clones it from GitHub at the tag pinned in `pyproject.toml`. This step needs `git` on your `PATH` and HTTPS access to `github.com`. See [Copy Engine Library](#copy-engine-library).
 - Developer/test Python packages declared in `pyproject.toml` under the `dev` extra.
 
 What it does **not** install:
@@ -618,6 +619,22 @@ When adding new OS-level functionality:
 - **Services** (`app/services/`): Business logic and state machines. Each domain has a dedicated service module.
 - **Routers** (`app/routers/`): One router per domain. Thin layer that validates input, calls services, and returns responses.
 - **Schemas** (`app/schemas/`): Pydantic models for request/response validation. Separate from ORM models.
+
+### Copy Engine Library
+
+The copy engine is split across two repositories:
+
+- **[ecube-copy-engine](https://github.com/t3knoid/ecube-copy-engine)** (import name `ecube_copy_engine`) holds the stateless per-file primitives: recursive source scanning, chunked copy with inline SHA-256 hashing, the separate-hashing-thread path, checksum-only reads and per-chunk timeout checks. ECUBE and [Enclave](https://github.com/t3knoid/enclave) both use it. It has no application settings and no dependencies outside the standard library.
+- **`app/services/copy_engine.py`** in this repository wraps those primitives under ECUBE's existing names (`scan_source_files`, `copy_file`, `_checksum_only`, `NativeCopyEngine`). The wrappers apply ECUBE's source-path policy (`validate_source_path`) and settings (`COPY_CHUNK_SIZE_BYTES`, `COPY_FILE_FSYNC_ENABLED`, `COPY_HASHING_SEPARATE_THREAD_ENABLED`). The same module also contains everything job-level: the scheduler, worker attempts, deferred retries, progress batching, database state and audit logging.
+
+Guidelines:
+
+- Import copy primitives from `app.services.copy_engine`, not from `ecube_copy_engine`, so that path policy and settings always apply.
+- Make changes to the chunk loop, hashing, partial-file cleanup or timeout checks in the `ecube-copy-engine` repository. Keep ECUBE-specific settings and policy out of it, because Enclave consumes the same code.
+- To try library changes locally, install your checkout over the pinned version with `pip install -e ../ecube-copy-engine`. Reinstalling ECUBE with `pip install -e ".[dev]"` can restore the pinned version, so re-run the library install afterwards.
+- To adopt a new library release, tag it in `ecube-copy-engine`, update the tag in the `ecube-copy-engine @ git+https://...@<tag>` line of `pyproject.toml`, reinstall, and run `pytest tests/test_copy_engine.py` followed by the full suite. Some tests patch `ecube_copy_engine.engine.*` internals and need updating if the library's module layout changes.
+
+For the full responsibility split, wrapper behavior, error contract and upgrade procedure, see [20-copy-engine-implementation.md](../design/20-copy-engine-implementation.md#202-shared-copy-engine-library).
 
 ---
 

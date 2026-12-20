@@ -4,7 +4,7 @@
 |---|---|
 | Title | ECUBE Windows Development Guide |
 | Purpose | Describes how to set up and develop ECUBE on Windows using WSL2 and Docker Desktop. |
-| Updated on | 04/08/26 |
+| Updated on | 12/20/26 |
 | Audience | Developers, contributors (Windows). |
 
 ## Table of Contents
@@ -45,7 +45,7 @@ Install the following before proceeding:
 | **WSL2** | Linux kernel for Docker and USB passthrough | `wsl --install` (elevated PowerShell) |
 | **Docker Desktop** | Containerized application and database | [Docker Desktop for Windows](https://docs.docker.com/desktop/install/windows-install/) |
 | **Python 3.11+** | Running tests and local tooling | [python.org](https://www.python.org/downloads/) or `winget install Python.Python.3.11` |
-| **Git** | Source control | `winget install Git.Git` |
+| **Git** | Source control; also required by pip to fetch the git-pinned `ecube-copy-engine` dependency | `winget install Git.Git` |
 | **usbipd-win** | USB device sharing with WSL2 (optional) | `winget install usbipd` |
 | **VS Code** | Editor and debugger (recommended) | `winget install Microsoft.VisualStudioCode` |
 
@@ -87,6 +87,8 @@ pip install -e ".[dev]"
 ```
 
 > **Note:** If you use **cmd.exe** instead of PowerShell, activate the venv with `.venv\Scripts\activate.bat`.
+
+`pip install -e ".[dev]"` also clones the shared [ecube-copy-engine](https://github.com/t3knoid/ecube-copy-engine) library from GitHub at the tag pinned in `pyproject.toml`, so `git` must be on your `PATH` and `github.com` must be reachable. For how ECUBE uses the library and how to develop against a local checkout, see [Copy Engine Library](00-development-guide.md#copy-engine-library).
 
 ### Environment Configuration
 
@@ -316,6 +318,7 @@ python -m pytest tests/ -v --run-hardware
 | Symptom | Fix |
 |---------|-----|
 | `pip install -e ".[dev]"` fails on Windows | Ensure you are using Python 3.11+. Run `python --version` to verify. |
+| `pip install -e ".[dev]"` fails with `Cannot find command 'git'` while installing `ecube-copy-engine` | Install Git (`winget install Git.Git`), then open a new terminal so the updated `PATH` takes effect, and re-run the install. |
 | `.venv\Scripts\Activate.ps1` is blocked | Run `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned` first |
 | `alembic upgrade head` connection refused | Start the PostgreSQL container first |
 | `uvicorn` not found | Ensure the virtual environment is activated |

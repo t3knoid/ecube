@@ -4,7 +4,7 @@
 |---|---|
 | Title | CI Build and Installer Artifact Contract |
 | Purpose | Defines the contract between GitHub Actions build workflows and the native installer, including expected artifacts and naming conventions. |
-| Updated on | 04/11/26 |
+| Updated on | 12/20/26 |
 | Audience | Developers, release engineers. |
 
 ## Purpose
@@ -182,6 +182,19 @@ Included payload paths in the tarball:
 - `README.md`
 - `LICENSE`
 
+### Python dependencies are not vendored
+
+The tarball contains ECUBE source only. It carries no wheels or vendored Python packages. Python dependencies are resolved from `pyproject.toml` when `install.sh` runs `pip install -e "${INSTALL_DIR}"` on the target host.
+
+This includes the shared [ecube-copy-engine](https://github.com/t3knoid/ecube-copy-engine) library, which ECUBE pins as a direct git reference (`ecube-copy-engine @ git+https://github.com/t3knoid/ecube-copy-engine@<tag>`). Consequences:
+
+- Packaging itself does not need the library or network access to it.
+- Every host or image that installs the package needs `git` and outbound HTTPS to `github.com` at install time.
+- CI jobs that run `pip install -e "."` or `pip install -e ".[dev]"` fetch the library the same way. GitHub-hosted runners provide `git`.
+- The pinned tag must already exist in `ecube-copy-engine` before a release that references it is built or installed.
+
+See [Build and Deployment § 13.5.1](../design/13-build-and-deployment.md#1351-shared-copy-engine-dependency) for the deployment model and [Copy Engine Implementation § 20.2](../design/20-copy-engine-implementation.md#202-shared-copy-engine-library) for the code boundary.
+
 ## Test Host Source Push Helper
 
 For test-host refreshes from a working source checkout, use the Ansible helper in [deploy/ansible/README.md](../../deploy/ansible/README.md).
@@ -245,6 +258,7 @@ When editing packaging workflows or installer copy logic, verify all items below
 4. Checksum file format remains compatible with `sha256sum -c`.
 5. `docs/operations/01-installation.md` remains accurate for operator-facing install steps.
 6. Help-sync verification still runs before frontend packaging, and packaging does not silently rewrite generated help assets in CI.
+7. If the `ecube-copy-engine` pin in `pyproject.toml` changed, the referenced tag exists and is pushed in the library repository, and an install from the new package succeeds on a clean host.
 
 ---
 

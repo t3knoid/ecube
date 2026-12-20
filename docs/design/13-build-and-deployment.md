@@ -4,7 +4,7 @@
 |---|---|
 | Title | Build and Deployment |
 | Purpose | Defines ECUBE build outputs, supported deployment models, and the architectural considerations shaping how the system is packaged and operated. |
-| Updated on | 04/08/26 |
+| Updated on | 12/20/26 |
 | Audience | Engineers, implementers, DevOps, release engineers, and technical reviewers. |
 
 ## 13.1 Design Goals
@@ -70,7 +70,8 @@ Design expectations:
 
 - release version is derived from project metadata rather than ad hoc tagging,
 - published assets are immutable and checksum-verifiable,
-- release contents include application code, migrations, and metadata needed for runtime installation.
+- release contents include application code, migrations, and metadata needed for runtime installation,
+- Python dependencies, including the shared `ecube-copy-engine` library, are declared in `pyproject.toml` and resolved at install time rather than vendored into the release package (see [13.5.1](#1351-shared-copy-engine-dependency)).
 
 ## 13.5 Runtime Dependency Model
 
@@ -82,6 +83,20 @@ At deployment time, ECUBE depends on:
 - pre-built frontend assets served by FastAPI (bundled into the Docker image or deployed to SERVE_FRONTEND_PATH for native installs).
 
 Cryptographic JWT validation support is a required part of the dependency model because OIDC token verification depends on asymmetric signature algorithms.
+
+### 13.5.1 Shared Copy Engine Dependency
+
+ECUBE's per-file copy, hashing and checksum primitives come from the separate [ecube-copy-engine](https://github.com/t3knoid/ecube-copy-engine) library, which ECUBE shares with Enclave. `pyproject.toml` pins it as a direct git reference to a release tag (`ecube-copy-engine @ git+https://github.com/t3knoid/ecube-copy-engine@<tag>`). The library is published on GitHub only, not on PyPI.
+
+This changes what every install path needs:
+
+- **The library is resolved at install time, not packaged.** Release tarballs and the source tree carry ECUBE code only. The library is fetched when pip installs ECUBE: `install.sh`, the manual `pip install /opt/ecube` step, the Ansible push helper's editable reinstall, `pip install -e ".[dev]"` in development and CI, and `pip install .` in the container image build.
+- **`git` must be present wherever pip runs.** pip clones git references with the `git` executable, so it must be on the `PATH` of the host or build stage doing the install.
+- **Outbound HTTPS to `github.com` is required during install**, in addition to the PyPI access already needed for ECUBE's other Python dependencies. Proxy-restricted hosts must allow this access for the duration of the install. The current install paths do not support fully air-gapped hosts.
+- **The library is not needed at runtime beyond the installed package.** Once it is installed in the virtual environment or image, ECUBE makes no network calls for it, and it adds no third-party runtime dependencies.
+- **Upgrades follow the pin.** Each ECUBE release pins one library tag. Reinstalling or upgrading ECUBE installs exactly that tag, so the copy engine behavior shipped with a release is reproducible.
+
+For the code-level boundary between ECUBE and the library, see [20-copy-engine-implementation.md](20-copy-engine-implementation.md#202-shared-copy-engine-library).
 
 ## 13.6 Container Topology Considerations
 
@@ -136,3 +151,4 @@ The build and deployment design assumes:
 - [docs/design/12-runtime-environment-and-usb-visibility.md](12-runtime-environment-and-usb-visibility.md)
 - [docs/operations/01-installation.md](../operations/01-installation.md)
 - [docs/development/03-ci-build-and-installer-artifacts.md](../development/03-ci-build-and-installer-artifacts.md)
+- [docs/design/20-copy-engine-implementation.md](20-copy-engine-implementation.md)

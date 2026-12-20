@@ -4,7 +4,7 @@
 |---|---|
 | Title | ECUBE Design Documents Overview |
 | Purpose | Provides an organized index, reading guide, and design principles for the ECUBE design document set. |
-| Updated on | 04/08/26 |
+| Updated on | 12/20/26 |
 | Audience | Engineers, implementers, maintainers, and technical reviewers. |
 
 ## How the Design Set Is Organized
@@ -53,7 +53,7 @@ The design documents are grouped by role so readers can move from high-level int
 ### Copy Engine Design
 
 19. `19-copy-engine-redesign.md` — proposal space for future staged, small-file-optimized, or strategy-based copy-engine designs.
-20. `20-copy-engine-implementation.md` — current production copy-engine algorithm, scheduler loop, per-file worker lifecycle, progress batching, deferred retry behavior, and control-state polling semantics.
+20. `20-copy-engine-implementation.md` — boundary between ECUBE and the shared `ecube-copy-engine` library, current production copy-engine algorithm, scheduler loop, per-file worker lifecycle, progress batching, deferred retry behavior, and control-state polling semantics.
 21. `21-copy-workload-profile-decision-logic.md` — current production workload-profile classification thresholds, recommendation order, profile tuning bundles, and startup-analysis auto-apply guardrails.
 
 ## Recommended Reading Order

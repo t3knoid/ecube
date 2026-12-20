@@ -4,7 +4,7 @@
 |---|---|
 | Title | Functional Design |
 | Purpose | Describes how ECUBE functional behavior is implemented, covering lifecycle flows, state transitions, endpoint responsibilities, algorithms, and locking strategies. |
-| Updated on | 04/11/26 |
+| Updated on | 12/20/26 |
 | Audience | Engineers, implementers, maintainers, and technical reviewers. |
 
 ## 4.1 Drive Lifecycle Management
@@ -144,6 +144,7 @@ Every project-isolation decision is recorded:
 - Queue file units to worker pool sized by `thread_count`.
 - Use atomic progress updates (`copied_bytes`, file status transitions).
 - Verify checksums post-copy and mark verification status.
+- Delegate per-file chunked copy, hashing and checksum-only reads to the shared `ecube-copy-engine` library, while ECUBE keeps scheduling, path policy, tuning and persistence. See [20-copy-engine-implementation.md](20-copy-engine-implementation.md).
 
 ## 4.6 Network Mount Support Design
 

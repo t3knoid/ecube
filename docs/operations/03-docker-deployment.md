@@ -4,7 +4,7 @@
 |---|---|
 | Title | ECUBE Docker Deployment |
 | Purpose | Describes how to deploy ECUBE with Docker Compose, including container configuration and environment variable setup. |
-| Updated on | 04/08/26 |
+| Updated on | 12/20/26 |
 | Audience | Systems administrators, IT staff. |
 
 ## Table of Contents
@@ -41,6 +41,8 @@ For Docker-specific USB passthrough setup and detailed architecture, see
 The Compose deployment mounts USB, udev, and sysfs interfaces into the `ecube-app` container for hardware visibility. Mount-state checks use the runtime procfs mount table configured by `PROCFS_MOUNTS_PATH`, which defaults to the container's `/proc/mounts` unless an alternate procfs view is configured explicitly.
 
 The image also seeds the local OS-authentication baseline used by setup, demo reconciliation, and local password resets inside the container. The build installs Cracklib runtime data, writes a local-only `/etc/pam.d/ecube` service when SSSD is not present in the image, patches `/etc/pam.d/common-password` with `pam_pwquality` and `pam_pwhistory`, and seeds the ECUBE defaults in `/etc/security/pwquality.conf`.
+
+The image build runs `pip install .`, which installs ECUBE's Python dependencies into the image. That includes the [ecube-copy-engine](https://github.com/t3knoid/ecube-copy-engine) library, which provides ECUBE's file copy and SHA-256 hashing engine and is shared with Enclave. The library is published on GitHub only, so pip clones it with `git` at the tag pinned in `pyproject.toml`. Building the image locally therefore needs outbound HTTPS access to `github.com` as well as PyPI. Running a built or pre-built image does not: the library is already installed in it, and the container makes no network calls for it at runtime. See [Build and Deployment § 13.5.1](../design/13-build-and-deployment.md#1351-shared-copy-engine-dependency).
 
 ---
 
