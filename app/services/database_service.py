@@ -799,7 +799,7 @@ def _reinitialize_engine(
         old_engine = db_module.engine
 
         new_engine = create_engine(
-            database_url,
+            db_module.with_psycopg2_driver(database_url),
             pool_size=pool_size,
             max_overflow=pool_max_overflow,
             pool_recycle=settings.db_pool_recycle_seconds,

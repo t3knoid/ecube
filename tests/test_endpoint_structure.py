@@ -16,6 +16,21 @@ from pydantic import BaseModel
 from app.main import app
 from app.routers import audit, drives, introspection, jobs, shares
 
+try:
+    from fastapi.routing import iter_route_contexts
+except ImportError:  # FastAPI releases before route contexts flatten app.routes
+    def iter_route_contexts(routes):
+        return iter(routes)
+
+
+def _app_routes():
+    """Return every effective route, including those of included routers.
+
+    Newer FastAPI releases keep included routers as single entries in
+    ``app.routes``; ``iter_route_contexts`` expands them with their full paths.
+    """
+    return list(iter_route_contexts(app.routes))
+
 
 class TestEndpointDocumentation:
     """Verify all endpoints have proper docstrings for Swagger/OpenAPI."""
@@ -23,7 +38,7 @@ class TestEndpointDocumentation:
     def _get_all_routes(self):
         """Extract all route information from the app."""
         routes = []
-        for route in app.routes:
+        for route in _app_routes():
             if hasattr(route, "path") and hasattr(route, "endpoint"):
                 routes.append({
                     "path": route.path,
@@ -93,7 +108,7 @@ class TestResponseModels:
         # Build a set of (path, method) pairs where response_model is not None
         routes_with_model = {
             (route.path, method)
-            for route in app.routes
+            for route in _app_routes()
             if hasattr(route, "response_model")
             and route.response_model is not None
             and hasattr(route, "methods")
@@ -119,7 +134,7 @@ class TestResponseModels:
         # Build a set of (path, method) pairs where response_model is not None
         routes_with_model = {
             (route.path, method)
-            for route in app.routes
+            for route in _app_routes()
             if hasattr(route, "response_model")
             and route.response_model is not None
             and hasattr(route, "methods")
@@ -392,7 +407,7 @@ class TestEndpointHttpMethods:
 
     def test_read_operations_use_correct_methods(self):
         """GET operations should be idempotent and safe."""
-        routes = app.routes
+        routes = _app_routes()
         
         get_routes = [r for r in routes if hasattr(r, "methods") and "GET" in r.methods]
         assert len(get_routes) > 0, "No GET endpoints defined"
@@ -411,7 +426,7 @@ class TestEndpointHttpMethods:
 
     def test_write_operations_use_correct_methods(self):
         """POST/PUT/PATCH operations should be used for mutations."""
-        post_routes = [r for r in app.routes if hasattr(r, "methods") and "POST" in r.methods]
+        post_routes = [r for r in _app_routes() if hasattr(r, "methods") and "POST" in r.methods]
         
         # Should have at least some POST endpoints for creating resources
         assert len(post_routes) > 0, "No POST endpoints defined"
