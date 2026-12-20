@@ -10,7 +10,7 @@ from sqlalchemy.orm import sessionmaker
 
 import app.database as _app_database
 from app.config import settings
-from app.database import Base, get_db
+from app.database import Base, get_db, with_psycopg2_driver
 from app.main import app
 
 
@@ -19,7 +19,7 @@ INTEGRATION_DATABASE_URL = os.getenv(
     os.getenv("DATABASE_URL", "postgresql://ecube_test:ecube_test@localhost:5432/ecube_integration"),
 )
 
-engine = create_engine(INTEGRATION_DATABASE_URL, pool_pre_ping=True)
+engine = create_engine(with_psycopg2_driver(INTEGRATION_DATABASE_URL), pool_pre_ping=True)
 IntegrationSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 

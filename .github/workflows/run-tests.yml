@@ -163,7 +163,9 @@ jobs:
 
   frontend-e2e-tests:
     needs: release-migration-guard
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest moved to 26.04, which the pinned Playwright release
+    # does not support for its Chromium/WebKit browser installs.
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: frontend

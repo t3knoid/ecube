@@ -12,6 +12,18 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False)
 Base = declarative_base()
 
 
+def with_psycopg2_driver(url: str) -> str:
+    """Pin a bare ``postgresql://`` SQLAlchemy URL to the psycopg2 driver.
+
+    SQLAlchemy 2.1 changed the default driver for ``postgresql://`` from
+    psycopg2 to psycopg (v3). ECUBE ships and uses psycopg2, so name the
+    driver explicitly. URLs that already name a driver are left unchanged.
+    """
+    if url.startswith("postgresql://"):
+        return "postgresql+psycopg2://" + url[len("postgresql://"):]
+    return url
+
+
 def _initialize_engine_from_settings() -> None:
     """Initialise SQLAlchemy engine only when DATABASE_URL is configured."""
     global engine
@@ -24,7 +36,7 @@ def _initialize_engine_from_settings() -> None:
 
     try:
         engine = create_engine(
-            database_url,
+            with_psycopg2_driver(database_url),
             pool_size=settings.db_pool_size,
             max_overflow=settings.db_pool_max_overflow,
             pool_recycle=settings.db_pool_recycle_seconds,

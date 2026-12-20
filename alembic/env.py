@@ -11,7 +11,7 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
 from app.config import settings
-from app.database import Base
+from app.database import Base, with_psycopg2_driver
 import app.models  # noqa: F401 - registers all models with Base
 
 target_metadata = Base.metadata
@@ -59,7 +59,7 @@ def _resolve_sqlalchemy_url() -> str:
 
 
 def run_migrations_offline() -> None:
-    url = _resolve_sqlalchemy_url()
+    url = with_psycopg2_driver(_resolve_sqlalchemy_url())
     context.configure(
         url=url,
         target_metadata=target_metadata,
@@ -73,7 +73,7 @@ def run_migrations_offline() -> None:
 
 def run_migrations_online() -> None:
     configuration = config.get_section(config.config_ini_section, {})
-    configuration["sqlalchemy.url"] = _resolve_sqlalchemy_url()
+    configuration["sqlalchemy.url"] = with_psycopg2_driver(_resolve_sqlalchemy_url())
     connectable = engine_from_config(
         configuration,
         prefix="sqlalchemy.",
