@@ -1,4 +1,3 @@
-import hashlib
 import heapq
 import logging
 import math
@@ -11,8 +10,10 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Iterator, List, Optional, Protocol, Tuple, cast
+from typing import Any, Callable, Iterator, List, Optional, Tuple, cast
 
+import ecube_copy_engine as shared_copy_engine
+from ecube_copy_engine import CopyEngine  # noqa: F401  re-exported for ecube callers
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
@@ -81,36 +82,16 @@ class _CopyAttemptOutcome:
 
 
 # ---------------------------------------------------------------------------
-# CopyEngine Protocol
+# CopyEngine
+#
+# The low-level copy primitives live in the shared ecube-copy-engine library
+# (AGPL-3.0), also used by Enclave. These wrappers keep ecube's public names
+# and apply ecube's settings and source-path policy around the library.
 # ---------------------------------------------------------------------------
-
-class CopyEngine(Protocol):
-    """Platform-agnostic interface for low-level file copy operations."""
-
-    def scan_source_files(self, source_path: str) -> List[Path]: ...
-
-    def copy_file(
-        self,
-        src: Path,
-        dst: Path,
-        checksum_algorithm: str = "sha256",
-        progress_callback: Optional[Callable[[int], None]] = None,
-        timeout_seconds: int = 0,
-        chunk_size: Optional[int] = None,
-        fsync_enabled: Optional[bool] = None,
-    ) -> Tuple[bool, Optional[str], Optional[str]]: ...
-
-    def checksum_only(
-        self,
-        src: Path,
-        progress_callback: Optional[Callable[[int], None]] = None,
-        timeout_seconds: int = 0,
-        chunk_size: Optional[int] = None,
-    ) -> Tuple[bool, Optional[str], Optional[str]]: ...
 
 
 class NativeCopyEngine:
-    """Reference implementation using Python standard library I/O."""
+    """Reference implementation backed by the shared copy engine library."""
 
     def scan_source_files(self, source_path: str) -> List[Path]:
         return scan_source_files(source_path)
@@ -151,47 +132,15 @@ class NativeCopyEngine:
 
 
 def scan_source_files(source_path: str) -> List[Path]:
-    """Recursively scan source_path and return a list of file Paths."""
-    source = Path(validate_source_path(source_path, usb_mount_base_path=settings.usb_mount_base_path))
+    """Validate *source_path* against ecube's path policy, then scan it recursively."""
+    source = validate_source_path(source_path, usb_mount_base_path=settings.usb_mount_base_path)
     try:
-        if not source.exists():
-            raise FileNotFoundError(source_path)
-        if source.is_file():
-            return [source]
-        if not source.is_dir():
-            raise FileNotFoundError(source_path)
-    except OSError as exc:
-        raise FileNotFoundError(source_path) from exc
-
-    files: List[Path] = []
-    scan_errors: list[OSError] = []
-
-    def _record_scan_error(exc: OSError) -> None:
-        scan_errors.append(exc)
-        logger.debug("Source scan entry became unavailable under %s: %s", source, exc)
-
-    for root, _dirs, filenames in os.walk(source, onerror=_record_scan_error):
-        root_path = Path(root)
-        for filename in filenames:
-            candidate = root_path / filename
-            try:
-                if candidate.is_file():
-                    files.append(candidate)
-            except OSError as exc:
-                _record_scan_error(exc)
-
-    try:
-        source_still_exists = source.exists()
-    except OSError as exc:
-        _record_scan_error(exc)
-        source_still_exists = False
-
-    if scan_errors:
-        if not source_still_exists:
-            raise FileNotFoundError(source_path) from scan_errors[0]
-        raise scan_errors[0]
-
-    return files
+        return shared_copy_engine.scan_source_files(source)
+    except FileNotFoundError as exc:
+        # Report the caller's path, not the normalized one, as ecube always has.
+        if exc.args == (str(source),):
+            raise FileNotFoundError(source_path) from exc.__cause__
+        raise
 
 
 def copy_file(
@@ -203,171 +152,21 @@ def copy_file(
     chunk_size: Optional[int] = None,
     fsync_enabled: Optional[bool] = None,
 ) -> Tuple[bool, Optional[str], Optional[str]]:
-    """Copy *src* to *dst* and compute a checksum.
+    """Copy *src* to *dst* and compute a checksum, using ecube's copy settings.
 
     Returns (success, checksum_hex, error_message).
     On failure, any partially written *dst* file is removed.
     """
-    try:
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        chunk_size = int(chunk_size or settings.copy_chunk_size_bytes)
-        if bool(settings.copy_hashing_separate_thread_enabled):
-            checksum = _copy_file_with_separate_hashing(
-                src,
-                dst,
-                checksum_algorithm=checksum_algorithm,
-                progress_callback=progress_callback,
-                timeout_seconds=timeout_seconds,
-                chunk_size=chunk_size,
-                fsync_enabled=fsync_enabled,
-            )
-            return True, checksum, None
-
-        h = hashlib.new(checksum_algorithm)
-        start_time = time.monotonic()
-        with open(src, "rb") as fsrc, open(dst, "wb") as fdst:
-            while True:
-                if timeout_seconds > 0 and (time.monotonic() - start_time) > timeout_seconds:
-                    raise TimeoutError(f"File copy timed out after {timeout_seconds}s")
-                chunk = fsrc.read(chunk_size)
-                if not chunk:
-                    break
-                if timeout_seconds > 0 and (time.monotonic() - start_time) > timeout_seconds:
-                    raise TimeoutError(f"File copy timed out after {timeout_seconds}s")
-                h.update(chunk)
-                fdst.write(chunk)
-                if progress_callback is not None:
-                    progress_callback(len(chunk))
-            if bool(settings.copy_file_fsync_enabled if fsync_enabled is None else fsync_enabled):
-                fdst.flush()
-                os.fsync(fdst.fileno())
-        return True, h.hexdigest(), None
-    except TimeoutError:
-        raise
-    except Exception as exc:
-        # Remove partial file so the target drive is not left with corrupt data.
-        try:
-            if dst.exists():
-                dst.unlink()
-        except OSError:
-            logger.debug("Could not remove partial file %s", dst)
-        return False, None, str(exc)
-
-
-def _copy_file_with_separate_hashing(
-    src: Path,
-    dst: Path,
-    *,
-    checksum_algorithm: str,
-    progress_callback: Optional[Callable[[int], None]],
-    timeout_seconds: int,
-    chunk_size: int,
-    fsync_enabled: Optional[bool],
-) -> str:
-    hash_queue: "queue.Queue[bytes | None]" = queue.Queue(maxsize=2)
-    hash_errors: list[BaseException] = []
-    checksum_hex: list[str] = []
-    stop_event = threading.Event()
-
-    def _raise_timeout_if_needed() -> None:
-        if timeout_seconds > 0 and (time.monotonic() - start_time) > timeout_seconds:
-            raise TimeoutError(f"File copy timed out after {timeout_seconds}s")
-
-    def _enqueue_hash_chunk(chunk: bytes) -> None:
-        while True:
-            _raise_timeout_if_needed()
-            if hash_errors:
-                raise RuntimeError("Checksum worker failed") from hash_errors[0]
-            try:
-                hash_queue.put(chunk, timeout=0.1)
-                return
-            except queue.Full:
-                if hash_errors:
-                    raise RuntimeError("Checksum worker failed") from hash_errors[0]
-                continue
-
-    def _close_hash_worker() -> None:
-        while True:
-            _raise_timeout_if_needed()
-            if hash_errors:
-                raise RuntimeError("Checksum worker failed") from hash_errors[0]
-            try:
-                hash_queue.put(None, timeout=0.1)
-                return
-            except queue.Full:
-                if hash_errors:
-                    raise RuntimeError("Checksum worker failed") from hash_errors[0]
-                continue
-
-    def _hash_worker() -> None:
-        try:
-            h = hashlib.new(checksum_algorithm)
-            while True:
-                try:
-                    chunk = hash_queue.get(timeout=0.1)
-                except queue.Empty:
-                    if stop_event.is_set():
-                        return
-                    continue
-                if chunk is None:
-                    checksum_hex.append(h.hexdigest())
-                    return
-                h.update(chunk)
-        except BaseException as exc:
-            hash_errors.append(exc)
-            stop_event.set()
-
-    hash_thread = threading.Thread(
-        target=_hash_worker,
-        name=f"copy-hash-{threading.get_ident()}",
-        daemon=True,
+    return shared_copy_engine.copy_file(
+        src,
+        dst,
+        checksum_algorithm,
+        progress_callback=progress_callback,
+        timeout_seconds=timeout_seconds,
+        chunk_size=int(chunk_size or settings.copy_chunk_size_bytes),
+        fsync_enabled=bool(settings.copy_file_fsync_enabled if fsync_enabled is None else fsync_enabled),
+        separate_hashing=bool(settings.copy_hashing_separate_thread_enabled),
     )
-    hash_thread.start()
-    start_time = time.monotonic()
-    copy_error: Optional[BaseException] = None
-
-    try:
-        with open(src, "rb") as fsrc, open(dst, "wb") as fdst:
-            while True:
-                _raise_timeout_if_needed()
-                chunk = fsrc.read(chunk_size)
-                if not chunk:
-                    break
-                fdst.write(chunk)
-                _enqueue_hash_chunk(chunk)
-                if progress_callback is not None:
-                    progress_callback(len(chunk))
-
-            if bool(settings.copy_file_fsync_enabled if fsync_enabled is None else fsync_enabled):
-                fdst.flush()
-                os.fsync(fdst.fileno())
-            _close_hash_worker()
-    except BaseException as exc:
-        copy_error = exc
-    finally:
-        if copy_error is not None:
-            stop_event.set()
-        cleanup_deadline = start_time + timeout_seconds if timeout_seconds > 0 else None
-        while hash_thread.is_alive():
-            if cleanup_deadline is None:
-                hash_thread.join(timeout=0.1)
-                continue
-            remaining = cleanup_deadline - time.monotonic()
-            if remaining <= 0:
-                break
-            hash_thread.join(timeout=min(0.1, remaining))
-        if copy_error is None and hash_errors:
-            copy_error = RuntimeError("Checksum worker failed")
-            copy_error.__cause__ = hash_errors[0]
-        if copy_error is None and hash_thread.is_alive():
-            copy_error = TimeoutError("Checksum worker did not finish before cleanup deadline")
-
-    if copy_error is not None:
-        raise copy_error
-
-    if not checksum_hex:
-        raise RuntimeError("Checksum worker did not produce a digest")
-    return checksum_hex[0]
 
 
 def _checksum_only(
@@ -377,27 +176,12 @@ def _checksum_only(
     chunk_size: Optional[int] = None,
 ) -> Tuple[bool, Optional[str], Optional[str]]:
     """Compute a SHA-256 checksum without copying."""
-    try:
-        h = hashlib.sha256()
-        chunk_size = int(chunk_size or settings.copy_chunk_size_bytes)
-        start_time = time.monotonic()
-        with open(src, "rb") as f:
-            while True:
-                if timeout_seconds > 0 and (time.monotonic() - start_time) > timeout_seconds:
-                    raise TimeoutError(f"File checksum timed out after {timeout_seconds}s")
-                chunk = f.read(chunk_size)
-                if not chunk:
-                    break
-                if timeout_seconds > 0 and (time.monotonic() - start_time) > timeout_seconds:
-                    raise TimeoutError(f"File checksum timed out after {timeout_seconds}s")
-                h.update(chunk)
-                if progress_callback is not None:
-                    progress_callback(len(chunk))
-        return True, h.hexdigest(), None
-    except TimeoutError:
-        raise
-    except Exception as exc:
-        return False, None, str(exc)
+    return shared_copy_engine.checksum_only(
+        src,
+        progress_callback=progress_callback,
+        timeout_seconds=timeout_seconds,
+        chunk_size=int(chunk_size or settings.copy_chunk_size_bytes),
+    )
 
 
 def _calculate_copy_rate_mbps(copied_bytes: int, elapsed_seconds: float) -> float:

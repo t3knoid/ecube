@@ -161,18 +161,10 @@ Installer/package artifact workflows (`build-artifact.yml` and `tag-release.yml`
 
 ## License
 
-ECUBE is licensed under the **Creative Commons Attribution-NonCommercial 4.0 International** license (CC BY-NC 4.0).
+ECUBE is licensed under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). Anyone who runs a modified version as a network service must make its source available to that service's users. Commercial licenses are available from the copyright holder for uses that cannot accept the AGPL.
 
-In plain terms this means you are free to:
+ECUBE's file copy engine is the separate [ecube-copy-engine](https://github.com/t3knoid/ecube-copy-engine) library, under the same license, which [Enclave](https://github.com/t3knoid/enclave) also uses.
 
-- **Share** — copy and redistribute the material in any medium or format.
-- **Adapt** — remix, transform, and build upon the material.
+Releases published before the change to AGPL-3.0 remain available under the CC BY-NC 4.0 license they were released under.
 
-Under the following conditions:
-
-- **Attribution** — You must give appropriate credit to the original author (Frank Refol), provide a link to the license, and indicate if changes were made.
-- **NonCommercial** — You may not use the material for commercial purposes without separate written permission from the copyright holder.
-
-No additional restrictions — you may not apply legal terms or technological measures that legally restrict others from doing anything the license permits.
-
-See [LICENSE](LICENSE) for the full license text, [COPYRIGHT](COPYRIGHT) for the copyright notice, and [NOTICE](NOTICE) for third-party attributions. For commercial licensing inquiries, contact the copyright holder.
+See [LICENSE](LICENSE) for the full license text, [COPYRIGHT](COPYRIGHT) for the copyright notice, and [NOTICE](NOTICE) for third-party attributions.

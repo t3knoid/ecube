@@ -5,9 +5,15 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["app"]
 
+# Allows the git dependency on ecube-copy-engine, which is published on GitHub only
+[tool.hatch.metadata]
+allow-direct-references = true
+
 [project]
 name = "ecube"
 version = "0.2.0"
+license = "AGPL-3.0-only"
+license-files = ["LICENSE", "COPYRIGHT", "NOTICE"]
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115.0",
@@ -26,6 +32,7 @@ dependencies = [
     "httpx>=0.27.0",
     "psutil>=5.9.0",
     "prometheus-client>=0.20.0",
+    "ecube-copy-engine @ git+https://github.com/t3knoid/ecube-copy-engine@v0.1.0",
 ]
 
 [project.scripts]
