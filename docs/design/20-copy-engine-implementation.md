@@ -4,12 +4,12 @@
 |---|---|
 | Title | Copy Engine Implementation |
 | Purpose | Describes the current production copy-engine algorithm, control loop, worker lifecycle, progress batching, and recovery behavior implemented in ECUBE. |
-| Updated on | 05/28/26 |
+| Updated on | 12/19/26 |
 | Audience | Engineers, implementers, maintainers, performance reviewers, and technical debuggers. |
 
 ## 20.1 Scope
 
-This document describes the current implementation in [app/services/copy_engine.py](../../app/services/copy_engine.py). It explains the active control flow, runtime tuning pickup, retry scheduling, progress batching, and recovery semantics used by the production copy path.
+This document describes the current implementation in [app/services/copy_engine.py](../../app/services/copy_engine.py). The low-level primitives (`scan_source_files`, `copy_file`, the separate-hashing path and `checksum_only`) live in the shared [ecube-copy-engine](https://github.com/t3knoid/ecube-copy-engine) library, also used by Enclave; `app/services/copy_engine.py` wraps them to apply ECUBE's settings and source-path validation. It explains the active control flow, runtime tuning pickup, retry scheduling, progress batching, and recovery semantics used by the production copy path.
 
 For the startup-analysis workload-profile recommendation thresholds and the tuning bundles behind `Small-file heavy`, `Mixed workload`, `Large-file heavy`, and `Greedy throughput`, see [21-copy-workload-profile-decision-logic.md](21-copy-workload-profile-decision-logic.md).
 
@@ -172,7 +172,7 @@ For a normal copy attempt, `_process_file(...)`:
 3. exits early if the job is paused or pausing
 4. marks the file `COPYING`
 5. copies data from source to destination in chunks using `copy_file(...)`
-6. optionally uses `_copy_file_with_separate_hashing(...)` when separate hashing is enabled
+6. optionally hashes on a separate thread (the library's `copy_file_with_separate_hashing(...)`) when separate hashing is enabled
 7. reports byte progress through the progress callback
 8. commits a terminal file outcome or returns a deferred retry
 
@@ -180,8 +180,8 @@ For a normal copy attempt, `_process_file(...)`:
 
 The current copy path is still per-file.
 
-- `copy_file(...)` reads from the source in `copy_chunk_size_bytes` chunks, writes the same chunk to the destination, and updates the checksum in the same loop.
-- `_copy_file_with_separate_hashing(...)` keeps the file copy on the worker thread and moves checksum updates onto a dedicated per-file hashing thread backed by a bounded queue.
+- `copy_file(...)` passes `copy_chunk_size_bytes`, `copy_file_fsync_enabled` and `copy_hashing_separate_thread_enabled` to the shared library, which reads from the source in chunks of that size, writes the same chunk to the destination, and updates the checksum in the same loop.
+- The library's `copy_file_with_separate_hashing(...)` keeps the file copy on the worker thread and moves checksum updates onto a dedicated per-file hashing thread backed by a bounded queue.
 - Optional per-file `fsync` runs after the file body has been fully written.
 
 The current implementation does not use a cross-file reader or writer pipeline.

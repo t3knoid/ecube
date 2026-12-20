@@ -197,7 +197,7 @@ def test_copy_file_uses_separate_hashing_path_when_enabled(tmp_path):
 
     with patch.object(copy_engine.settings, "copy_hashing_separate_thread_enabled", True):
         with patch(
-            "app.services.copy_engine._copy_file_with_separate_hashing",
+            "ecube_copy_engine.engine.copy_file_with_separate_hashing",
             return_value="d" * 64,
         ) as mock_separate_hash:
             success, checksum, err = copy_engine.copy_file(src, dst)
@@ -242,7 +242,7 @@ def test_copy_file_separate_hashing_honors_timeout_without_hanging(tmp_path):
     start = time.monotonic()
 
     with patch.object(copy_engine.settings, "copy_hashing_separate_thread_enabled", True):
-        with patch("app.services.copy_engine.hashlib.new", side_effect=lambda algorithm: _SlowHasher()):
+        with patch("ecube_copy_engine.engine.hashlib.new", side_effect=lambda algorithm: _SlowHasher()):
             with pytest.raises(TimeoutError):
                 copy_engine.copy_file(src, dst, chunk_size=1, timeout_seconds=0.03)
 
@@ -258,7 +258,7 @@ def test_copy_file_separate_hashing_timeout_disabled_does_not_use_cleanup_deadli
     monotonic_values = iter([0.0, 1.0, 10_000.0, 10_001.0, 10_002.0, 10_003.0])
 
     with patch.object(copy_engine.settings, "copy_hashing_separate_thread_enabled", True):
-        with patch("app.services.copy_engine.time.monotonic", side_effect=lambda: next(monotonic_values, 10_003.0)):
+        with patch("ecube_copy_engine.engine.time.monotonic", side_effect=lambda: next(monotonic_values, 10_003.0)):
             success, checksum, err = copy_engine.copy_file(src, dst, timeout_seconds=0)
 
     assert success is True

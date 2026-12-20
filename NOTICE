@@ -1,8 +1,8 @@
 ECUBE — Enterprise Content USB Backup & Export
 Copyright (c) 2026 Frank Refol. All rights reserved.
 
-Licensed under the Creative Commons Attribution-NonCommercial 4.0
-International License (CC BY-NC 4.0).
+Licensed under the GNU Affero General Public License, version 3
+(AGPL-3.0-only).
 
 ────────────────────────────────────────────────────────────────────
 
@@ -25,6 +25,7 @@ PyJWT                  MIT
 python-pam             MIT
 six                    MIT
 itsdangerous           BSD-3-Clause
+ecube-copy-engine      AGPL-3.0-only (same copyright holder)
 
 Development / Test Dependencies
 

@@ -4,10 +4,12 @@ Copyright (c) 2026 Frank Refol. All rights reserved.
 This software and all associated documentation, design documents, and
 marketing materials are the original work of Frank Refol.
 
-Licensed under the Creative Commons Attribution-NonCommercial 4.0
-International License (CC BY-NC 4.0).
+Licensed under the GNU Affero General Public License, version 3
+(AGPL-3.0-only). See the LICENSE file, or:
+https://www.gnu.org/licenses/agpl-3.0.html
 
-You may obtain a copy of the license at:
-https://creativecommons.org/licenses/by-nc/4.0/
+Releases published before the change to AGPL-3.0 remain available under
+the Creative Commons Attribution-NonCommercial 4.0 International License
+(CC BY-NC 4.0) under which they were released.
 
 For commercial licensing inquiries, contact the copyright holder.
