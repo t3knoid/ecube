@@ -4,7 +4,7 @@
 |---|---|
 | Title | QA Testing Guide |
 | Purpose | Guides QA personnel through manual hands-on ECUBE UI and functional testing in a Linux-based test environment. |
-| Updated on | 05/12/26 |
+| Updated on | 12/20/26 |
 | Audience | QA personnel. |
 
 ## Table of Contents
@@ -201,8 +201,11 @@ sudo apt install -y \
   usbutils \
   udev \
   curl \
+  git \
   jq
 ```
+
+`git` is required in [section 4](#4-install-ecube): pip uses it to fetch the shared `ecube-copy-engine` library from GitHub.
 
 ---
 
@@ -267,6 +270,8 @@ sudo chown -R ecube:ecube /opt/ecube
 sudo -u ecube tar -xzf "ecube-package-${LATEST_TAG}.tar.gz" -C /opt/ecube/
 
 # Set up Python virtual environment and install
+# (pip also clones the ecube-copy-engine library from github.com at the tag
+# pinned in pyproject.toml, so git and outbound HTTPS to GitHub are required)
 sudo -u ecube python3.11 -m venv /opt/ecube/venv
 sudo -u ecube /opt/ecube/venv/bin/pip install --upgrade pip setuptools wheel
 sudo -u ecube /opt/ecube/venv/bin/pip install -e "/opt/ecube/[dev]"

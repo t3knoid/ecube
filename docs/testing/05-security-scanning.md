@@ -4,7 +4,7 @@
 |---|---|
 | Title | Security Scanning |
 | Purpose | Documents the ECUBE security and API testing workflows, covering Bandit static analysis, pip-audit dependency scanning, and Schemathesis fuzz testing. |
-| Updated on | 04/08/26 |
+| Updated on | 12/20/26 |
 | Audience | Developers, DevOps, QA. |
 
 ## Overview
@@ -101,6 +101,8 @@ bandit -r app/ -f screen
 pip install pip-audit
 pip-audit --desc
 ```
+
+pip-audit lists `ecube-copy-engine` under skipped dependencies ("Dependency not found on PyPI and could not be audited") because ECUBE installs it from GitHub at a pinned tag. This is expected and does not fail the scan. The library has no third-party dependencies, so nothing below it goes unaudited.
 
 ---
 

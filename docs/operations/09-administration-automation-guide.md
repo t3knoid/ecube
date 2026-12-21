@@ -4,7 +4,7 @@
 |---|---|
 | Title | Administration Automation Guide |
 | Purpose | Provides step-by-step administrative workflows for ECUBE system setup, user management, and operational automation. |
-| Updated on | 04/25/26 |
+| Updated on | 12/20/26 |
 | Audience | Systems administrators, operators, IT staff. |
 
 ## Table of Contents
@@ -2479,7 +2479,9 @@ EOF
 # Update system packages
 sudo apt update && sudo apt upgrade -y
 
-# Update Python dependencies (in ECUBE venv)
+# Update Python dependencies (in ECUBE venv). This also installs the
+# ecube-copy-engine tag pinned in pyproject.toml from github.com, so git and
+# outbound HTTPS to GitHub and PyPI are required.
 sudo -u ecube /opt/ecube/venv/bin/pip install --upgrade -e /opt/ecube/
 
 # Apply any new database migrations

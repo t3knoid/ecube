@@ -12,15 +12,29 @@
 1. [Overview](#overview)
 2. [Database](#database)
 3. [Target Platform](#target-platform)
-4. [Security and Authentication](#security-and-authentication)
-5. [Demo Mode](#demo-mode)
-6. [Local Group-to-Role Mapping](#local-group-to-role-mapping)
-7. [LDAP Configuration](#ldap-configuration)
-8. [OIDC/SSO Integration](#oidcsso-integration)
-9. [Session Management](#session-management)
-10. [Copy Engine](#copy-engine)
-11. [Logging](#logging)
-12. [Docker Compose Deployment Variables](#docker-compose-deployment-variables)
+4. [First-Run Setup](#first-run-setup)
+5. [Security & Authentication](#security--authentication)
+6. [Demo Mode](#demo-mode)
+7. [Local Group-to-Role Mapping](#local-group-to-role-mapping)
+8. [LDAP Configuration](#ldap-configuration)
+9. [OIDC Configuration](#oidc-configuration)
+10. [HTTPS / TLS](#https--tls)
+11. [Docker Compose Deployment Variables](#docker-compose-deployment-variables)
+12. [Session & Cookie](#session--cookie)
+13. [Redis](#redis)
+14. [Operational Tuning](#operational-tuning)
+15. [CORS](#cors)
+16. [Webhook Callbacks](#webhook-callbacks)
+17. [Logging](#logging)
+18. [Copy Engine Tuning](#copy-engine-tuning)
+19. [Subprocess & System Paths](#subprocess--system-paths)
+20. [Audit Log Pagination](#audit-log-pagination)
+21. [Reverse Proxy / Client IP](#reverse-proxy--client-ip)
+22. [Directory Browsing](#directory-browsing)
+23. [Database Connection Pool](#database-connection-pool)
+24. [OpenAPI Metadata](#openapi-metadata)
+25. [Frontend Build Variables](#frontend-build-variables)
+26. [Image Build Metadata](#image-build-metadata)
 
 ---
 
@@ -156,7 +170,7 @@ These are deployment variables from Docker Compose (not `app/config.py` settings
 | `POSTGRES_DB`         | `ecube`           | PostgreSQL database name created by the `postgres` container.                                                       |
 | `POSTGRES_HOST_PORT`  | `5432`            | Host port for the PostgreSQL container. Not published by default; add a `ports` mapping to the postgres service in the compose file if needed for external tools. |
 
-For off-the-shelf themes, custom theme creation, default-theme behavior, and logo configuration details, see [11-theme-and-branding-guide.md](11-theme-and-branding-guide.md).
+For off-the-shelf themes, custom theme creation, default-theme behavior, and logo configuration details, see [14-theme-and-branding-guide.md](14-theme-and-branding-guide.md).
 
 ---
 
@@ -279,9 +293,9 @@ Operational notes:
 | `COPY_DEFAULT_MAX_RETRIES`         | `3`       | Default maximum per-file retries when not set on a job.            |
 | `COPY_DEFAULT_RETRY_DELAY_SECONDS` | `1.0`     | Default delay before a failed file becomes eligible for another attempt when not set on a job. The scheduler requeues the file and keeps worker capacity available for healthy pending files during the delay window. |
 
-The per-file copy and hashing loop is provided by the shared [ecube-copy-engine](https://github.com/t3knoid/ecube-copy-engine) library, which reads no environment variables itself. ECUBE passes `COPY_CHUNK_SIZE_BYTES`, `COPY_FILE_FSYNC_ENABLED` and `COPY_HASHING_SEPARATE_THREAD_ENABLED`, or the per-job tuning values that override them, to the library on every file copy. The remaining settings in this table are applied by ECUBE's own scheduler. See [20-copy-engine-implementation.md](../design/20-copy-engine-implementation.md#202-shared-copy-engine-library).
+The per-file copy and hashing loop is provided by the shared [ecube-copy-engine](https://github.com/t3knoid/ecube-copy-engine) library, which reads no environment variables itself. On every file copy, ECUBE passes the library the effective chunk size and per-file `fsync` value (`COPY_CHUNK_SIZE_BYTES` and `COPY_FILE_FSYNC_ENABLED`, unless the job overrides them) and the global `COPY_HASHING_SEPARATE_THREAD_ENABLED` value, which jobs cannot override. ECUBE itself applies the remaining settings in this table: worker count, progress flushing, retries and startup-analysis thresholds. See [20-copy-engine-implementation.md](../design/20-copy-engine-implementation.md#202-shared-copy-engine-library).
 
-`admin` and `manager` users can adjust copy-engine settings from the `Configuration` API surface. The `Configuration` page exposes direct controls for chunk size, progress flush threshold, default worker count, and per-file disk sync together with workload profile shortcuts for `Small-file heavy`, `Mixed workload`, `Large-file heavy`, and `Greedy throughput`.
+`admin` and `manager` users can adjust copy-engine settings from the `Configuration` API surface. The `Configuration` page exposes direct controls for chunk size, progress flush threshold, default worker count, per-file disk sync, and separate-thread hashing together with workload profile shortcuts for `Small-file heavy`, `Mixed workload`, `Large-file heavy`, and `Greedy throughput`.
 
 ---
 

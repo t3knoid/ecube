@@ -4,7 +4,7 @@
 |---|---|
 | Title | Production Support Procedures |
 | Purpose | Documents on-call procedures, troubleshooting runbooks, backup and recovery steps, and escalation paths for ECUBE production support teams. |
-| Updated on | 04/08/26 |
+| Updated on | 12/20/26 |
 | Audience | Operations engineers, database administrators, support teams, on-call engineers. |
 
 ## Table of Contents
@@ -604,7 +604,6 @@ alembic upgrade head
 # Verify migrations applied
 alembic current
 ```
-```
 
 #### 5. Start New Service
 
@@ -679,21 +678,19 @@ curl -I http://localhost:8000/health/ready
 **Scan dependencies:**
 
 ```bash
-# Scan Python dependencies for known vulnerabilities
-cd /opt/ecube
-pip install safety pip-audit
-
-# Using safety
-safety check --file requirements.txt
-
-# Or using pip-audit
-pip-audit -r requirements.txt
+# Scan the Python packages installed in the ECUBE virtual environment.
+# Install pip-audit into a separate tool venv so the ECUBE venv is not modified.
+python3.11 -m venv /tmp/ecube-audit
+/tmp/ecube-audit/bin/pip install pip-audit
+/tmp/ecube-audit/bin/pip-audit --path /opt/ecube/venv/lib/python3.11/site-packages --desc
 
 # Also scan system packages
 sudo apt-get update
 sudo apt list --upgradable  # Show available security patches
 sudo apt-get install --only-upgrade security-updates  # Apply patches
 ```
+
+ECUBE has no `requirements.txt`. Its Python dependencies are declared in `/opt/ecube/pyproject.toml`. pip-audit lists the shared `ecube-copy-engine` library under skipped dependencies ("Dependency not found on PyPI and could not be audited") because it is installed from GitHub, not PyPI. The library has no third-party dependencies. Track its security fixes through the [ecube-copy-engine repository](https://github.com/t3knoid/ecube-copy-engine) and the ECUBE release that pins the fixed tag.
 
 **Monitor for CVEs:**
 
@@ -719,8 +716,12 @@ Current version: 0.94.0 ❌
 Fixed version: 0.95.1 ✅
 
 Action:
-1. Update /opt/ecube/requirements.txt: fastapi >= 0.95.1
-2. Install updated dependencies: pip install --upgrade -r /opt/ecube/requirements.txt
+1. Interim fix: upgrade the package in the ECUBE venv:
+   sudo -u ecube /opt/ecube/venv/bin/pip install --upgrade "fastapi>=0.95.1"
+2. Permanent fix: install the ECUBE release whose pyproject.toml requires the
+   fixed version. Reinstalling ECUBE re-resolves dependencies from pyproject.toml.
+   For ecube-copy-engine, the fix ships as an ECUBE release that pins the
+   patched library tag.
 3. Test on staging environment
 4. Deploy to production (expedited)
 5. Restart ECUBE: sudo systemctl restart ecube
@@ -959,28 +960,22 @@ ls /mnt/evidence
 # 1. Provision new host with same specs (CPU, RAM, disk, network)
 # OS: Ubuntu 22.04 LTS (or compatible version)
 
-# 2. Install ECUBE dependencies
+# 2. Install prerequisites (see docs/operations/01-installation.md#software-requirements).
+#    git is required: pip uses it to fetch the ecube-copy-engine library.
 sudo apt-get update
-sudo apt-get install -y postgresql-client nfs-common cifs-utils libffi-dev libssl-dev python3.11-dev
+sudo apt-get install -y curl openssl git postgresql-client
 
-# 3. Extract ECUBE application
-# From artifact repository or source:
-wget https://artifacts.example.com/ecube-2.0.0.tar.gz
-tar -xzf ecube-2.0.0.tar.gz -C /opt
-sudo chown -R ecube:ecube /opt/ecube
+# 3-6. Reinstall the SAME ECUBE release that ran on the failed host so code,
+#      migrations and the pinned ecube-copy-engine tag match the backup.
+#      The installer creates the ecube user, venv, <install-dir>/.env and
+#      the ecube.service unit. The host needs outbound HTTPS to PyPI and
+#      github.com while it runs.
+tar -xzf ecube-package-<version>.tar.gz
+cd ecube-package-<version>
+sudo ./install.sh
 
-# 4. Install Python dependencies
-cd /opt/ecube
-pip install -r requirements.txt
-
-# 5. Configure environment
-sudo cp /opt/ecube/ecube.env.example /etc/ecube/ecube.env
-sudo nano /etc/ecube/ecube.env  # Update DATABASE_URL, etc.
-
-# 6. Install systemd service
-sudo cp /opt/ecube/ecube.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable ecube
+#      Restore site-specific values (DATABASE_URL, secrets) from your
+#      configuration backup into <install-dir>/.env (default /opt/ecube/.env).
 
 # 7. Restore database from backup
 DATABASE_BACKUP="/mnt/backups/ecube/ecube_db_latest.sql.gz"
@@ -1046,8 +1041,8 @@ curl -X POST http://localhost:8000/jobs \
 
 ## Related Documents
 
-- [01-operational-readiness.md](01-operational-readiness.md) — Health checks, metrics, alerting
-- [02-compliance-and-evidence-handling.md](02-compliance-and-evidence-handling.md) — Chain-of-custody, regulations, incidents
+- [08-operational-readiness.md](08-operational-readiness.md) — Health checks, metrics, alerting
+- [07-compliance-and-evidence-handling.md](07-compliance-and-evidence-handling.md) — Chain-of-custody, regulations, incidents
 - [docs/design/04-functional-design.md](../design/04-functional-design.md) — System behavior, recovery procedures
 - [docs/design/13-build-and-deployment.md](../design/13-build-and-deployment.md) — Deployment models, configurations
 

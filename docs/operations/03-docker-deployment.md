@@ -324,7 +324,7 @@ docker compose -f docker-compose.ecube.yml down --rmi local --volumes
 
 - **Design document:** [12-runtime-environment-and-usb-visibility.md](../design/12-runtime-environment-and-usb-visibility.md)
 - **Configuration reference:** [04-configuration-reference.md](04-configuration-reference.md)
-- **Administration automation guide:** [07-administration-automation-guide.md](07-administration-automation-guide.md)
+- **Administration automation guide:** [09-administration-automation-guide.md](09-administration-automation-guide.md)
 
 ## References
 
